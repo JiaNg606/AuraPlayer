@@ -23,6 +23,17 @@ target_compile_options(aura_audio_engine PRIVATE
     -Wno-unused-parameter
 )
 
+# Android 15+ can run devices with 16 KB memory pages. NDK r27 does not
+# enable 16 KB ELF segment alignment by default, so opt in explicitly.
+target_link_options(aura_usb_audio PRIVATE
+    "-Wl,-z,max-page-size=16384"
+    "-Wl,-z,common-page-size=16384"
+)
+target_link_options(aura_audio_engine PRIVATE
+    "-Wl,-z,max-page-size=16384"
+    "-Wl,-z,common-page-size=16384"
+)
+
 find_library(log-lib log)
 find_library(aaudio-lib aaudio)
 

@@ -71,6 +71,7 @@ import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.Text as MochiText
 import ui.feice.mochi.icons.MochiIconStyle
+import ui.feice.mochi.icons.MochiIonicons
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.theme.MochiTheme
@@ -296,8 +297,8 @@ fun SettingsPage(
                 ) { open("aura_workshop") }
                 Preference(
                     title = "洛雪音乐",
-                    summary = "音源脚本、搜索、歌单与排行榜",
-                    startAction = iconSlot(null, hyperPurple, "music-note"),
+                    summary = "音源脚本、内置替换与播放音源切换",
+                    startAction = iconSlot(null, hyperPurple, "musical-notes"),
                 ) { open("lx_music") }
                 if (rearScreenSupported) {
                     Preference(
@@ -345,7 +346,8 @@ private fun SettingsEntryIcon(
 
     @Composable
     fun Glyph(size: Dp, color: Color) {
-        if (mochiIcon != null) {
+        val context = LocalContext.current
+        if (mochiIcon != null && MochiIonicons.exists(context, mochiIcon)) {
             MochiIonicon(mochiIcon, style = MochiIconStyle.Filled, tint = color, size = size)
         } else if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(size), tint = color)

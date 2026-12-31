@@ -9,17 +9,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -32,12 +29,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import btm.m.auraplayer.AuraApplication
 import btm.m.auraplayer.AuraViewModel
-import btm.m.auraplayer.lxpro.LX_PLATFORMS
 import btm.m.auraplayer.lxpro.lxPlatformLabel
 import btm.m.auraplayer.lxpro.lxQualityLabel
-import btm.m.auraplayer.lxpro.lxQualityChain
-import btm.m.auraplayer.lxpro.LxCollection
-import btm.m.auraplayer.lxpro.LxTrack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -46,11 +39,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.Text as MochiText
-import java.io.File
 
-private val LX_TABS = listOf("搜索", "歌单", "排行榜", "音源", "设置")
-private val LX_FILTERS = listOf("all", "wy", "tx", "kg", "kw")
-private val LX_FILTER_LABELS = listOf("全部", "网易云", "QQ 音乐", "酷狗", "酷我")
+private val LX_TABS = listOf("音源", "设置")
 
 @Composable
 internal fun LxProPage(
@@ -66,72 +56,6 @@ internal fun LxProPage(
     var tab by remember { mutableIntStateOf(0) }
 
     fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-
-    // 搜索
-    var query by remember { mutableStateOf("") }
-    var platformFilter by remember { mutableStateOf("all") }
-    var results by remember { mutableStateOf<List<LxTrack>>(emptyList()) }
-    var searchLoading by remember { mutableStateOf(false) }
-    var searchError by remember { mutableStateOf("") }
-    var searchHasMore by remember { mutableStateOf(false) }
-    var searchOffset by remember { mutableIntStateOf(0) }
-    val searchScope = rememberCoroutineScope()
-    fun doSearch(append: Boolean = false) {
-        val q = query.trim()
-        if (q.isEmpty()) return
-        if (searchLoading) return
-        searchLoading = true; searchError = ""
-        scope.launch {
-            try {
-                val offset = if (append) searchOffset else 0
-                val page = engine.search(q, platformFilter, 40, offset)
-                results = if (append) (results + page.items).distinctBy { it.id } else page.items
-                searchOffset = offset + page.items.size
-                searchHasMore = page.hasMore
-            } catch (e: Exception) {
-                searchError = e.message ?: "搜索失败"
-            } finally {
-                searchLoading = false
-            }
-        }
-    }
-
-    // 歌单
-    var playlistName by remember { mutableStateOf("") }
-    var openPlaylistId by remember { mutableStateOf<String?>(null) }
-    val dbPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            try {
-                val tmp = File(context.cacheDir, "lx-import-${System.currentTimeMillis()}.db")
-                withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.use { input -> tmp.outputStream().use { input.copyTo(it) } }
-                }
-                val (lists, songs) = engine.importLxDatabase(tmp)
-                tmp.delete()
-                toast(if (lists > 0) "已导入 $lists 个歌单，共 $songs 首歌曲" else "数据库里没有可导入的歌单")
-            } catch (e: Exception) {
-                toast("导入 LX 数据库失败：${e.message}")
-            }
-        }
-    }
-
-    // 排行榜
-    var chartPlatform by remember { mutableStateOf("wy") }
-    var charts by remember { mutableStateOf<List<LxCollection>>(emptyList()) }
-    var chartsLoading by remember { mutableStateOf(false) }
-    var chartTracks by remember { mutableStateOf<Pair<LxCollection, List<LxTrack>>?>(null) }
-    var chartTracksLoading by remember { mutableStateOf(false) }
-    fun loadCharts(platform: String) {
-        chartPlatform = platform; chartsLoading = true
-        scope.launch {
-            try { charts = engine.charts(platform) } catch (e: Exception) { toast("获取榜单失败：${e.message}"); charts = emptyList() }
-            finally { chartsLoading = false }
-        }
-    }
-    LaunchedEffect(tab) {
-        if (tab == 2 && charts.isEmpty() && !chartsLoading) loadCharts(chartPlatform)
-    }
 
     // 音源
     var importUrl by remember { mutableStateOf("") }
@@ -152,17 +76,6 @@ internal fun LxProPage(
         }
     }
 
-    fun addToDefaultPlaylist(tracks: List<LxTrack>) {
-        if (tracks.isEmpty()) return
-        scope.launch {
-            try {
-                val pl = engine.state.value.playlists.firstOrNull() ?: engine.createPlaylist("我的收藏")
-                val added = engine.addTracksToPlaylist(pl.id, tracks)
-                toast(if (added > 0) "已加入歌单「${pl.name}」" else "歌曲已在歌单「${pl.name}」中")
-            } catch (e: Exception) { toast("加入歌单失败：${e.message}") }
-        }
-    }
-
     LaunchedEffect(model.lxNotice) {
         model.lxNotice?.let { msg ->
             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
@@ -178,7 +91,13 @@ internal fun LxProPage(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "lx_tabs") {
-                AuraSegmentedControl(tabs = LX_TABS, selected = tab, onSelected = { tab = it }, modifier = Modifier.fillMaxWidth())
+                AuraSegmentedControl(
+                    tabs = LX_TABS,
+                    selected = tab,
+                    onSelected = { tab = it },
+                    backdrop = null,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
             item(key = "lx_status") {
                 val enabledScripts = state.scripts.count { it.enabled }
@@ -192,177 +111,6 @@ internal fun LxProPage(
 
             when (tab) {
                 0 -> {
-                    item(key = "lx_search_box") {
-                        Group("搜索歌曲") {
-                            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    AuraTextField(
-                                        value = query, onValueChange = { query = it },
-                                        label = "歌曲名 / 歌手 / 专辑", singleLine = true,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    MochiButton(onClick = { doSearch(false) }, enabled = !searchLoading) {
-                                        MochiText(if (searchLoading) "搜索中…" else "搜索")
-                                    }
-                                }
-                                AuraSegmentedControl(
-                                    tabs = LX_FILTER_LABELS,
-                                    selected = LX_FILTERS.indexOf(platformFilter).coerceAtLeast(0),
-                                    onSelected = { idx -> platformFilter = LX_FILTERS[idx]; if (query.isNotBlank()) doSearch(false) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                if (searchError.isNotBlank()) {
-                                    Text(searchError, color = MiuixTheme.colorScheme.error, style = MiuixTheme.textStyles.body2)
-                                }
-                                if (results.isNotEmpty()) {
-                                    Text("共 ${results.size} 首结果（跨平台合并去重）", style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                                }
-                            }
-                        }
-                    }
-                    if (results.isEmpty() && !searchLoading && searchError.isBlank()) {
-                        item(key = "lx_search_empty") {
-                            EmptyState("搜索洛雪曲库", "输入关键词后搜索网易云、QQ 音乐、酷狗、酷我的公开曲库，使用已导入脚本解析播放。")
-                        }
-                    }
-                    itemsIndexed(results, key = { _, t -> "sr_${t.platform}_${t.nativeId}" }) { index, track ->
-                        LxTrackCard(
-                            track = track,
-                            onPlay = { model.lxPlayTracks(results, index) },
-                            onNext = { model.lxPlayNext(listOf(track)) },
-                            onAdd = { addToDefaultPlaylist(listOf(track)) },
-                        )
-                    }
-                    if (results.isNotEmpty() && searchHasMore) {
-                        item(key = "lx_search_more") {
-                            MochiButton(onClick = { doSearch(true) }, enabled = !searchLoading, modifier = Modifier.fillMaxWidth(), style = MochiButtonStyle.Tonal) {
-                                MochiText(if (searchLoading) "加载中…" else "加载更多")
-                            }
-                        }
-                    }
-                }
-                1 -> {
-                    item(key = "lx_playlist_create") {
-                        Group("我的歌单") {
-                            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    AuraTextField(value = playlistName, onValueChange = { playlistName = it }, label = "新歌单名称", singleLine = true, modifier = Modifier.weight(1f))
-                                    MochiButton(onClick = {
-                                        if (playlistName.isBlank()) { toast("请输入歌单名称"); return@MochiButton }
-                                        val pl = engine.createPlaylist(playlistName); playlistName = ""; openPlaylistId = pl.id; toast("已创建歌单「${pl.name}」")
-                                    }) { MochiText("新建") }
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    MochiButton(onClick = { dbPicker.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f), style = MochiButtonStyle.Tonal) {
-                                        MochiText("导入 lx.data.db")
-                                    }
-                                    MochiButton(onClick = { model.lxPlayTracks(state.playlists.flatMap { it.tracks }) }, enabled = state.playlists.any { it.tracks.isNotEmpty() }, modifier = Modifier.weight(1f), style = MochiButtonStyle.Tonal) {
-                                        MochiText("播放全部")
-                                    }
-                                }
-                                Text("支持导入 LX Music 桌面端的 lx.data.db（读取歌单与曲目，无需额外工具）。", style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                            }
-                        }
-                    }
-                    if (state.playlists.isEmpty()) {
-                        item(key = "lx_playlist_empty") { EmptyState("还没有歌单", "新建歌单，或在搜索、排行榜里把歌曲加入歌单。") }
-                    }
-                    items(state.playlists, key = { "pl_${it.id}" }) { pl ->
-                        val open = openPlaylistId == pl.id
-                        Group("${pl.name} · ${pl.tracks.size} 首") {
-                            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    MochiButton(onClick = { model.lxPlayTracks(pl.tracks) }, enabled = pl.tracks.isNotEmpty(), modifier = Modifier.weight(1f)) { MochiText("播放") }
-                                    MochiButton(onClick = { model.lxPlayNext(pl.tracks) }, enabled = pl.tracks.isNotEmpty(), modifier = Modifier.weight(1f), style = MochiButtonStyle.Tonal) { MochiText("下一首播放") }
-                                    MochiButton(onClick = { openPlaylistId = if (open) null else pl.id }, modifier = Modifier.weight(1f), style = MochiButtonStyle.Tonal) { MochiText(if (open) "收起" else "查看") }
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    MochiButton(onClick = {
-                                        engine.renamePlaylist(pl.id, pl.name + " (改)")
-                                        toast("已重命名，可在歌单名上重新创建以自定义")
-                                    }, modifier = Modifier.weight(1f), style = MochiButtonStyle.Tonal) { MochiText("改名") }
-                                    MochiButton(onClick = {
-                                        if (openPlaylistId == pl.id) openPlaylistId = null
-                                        engine.deletePlaylist(pl.id); toast("已删除歌单「${pl.name}」")
-                                    }, modifier = Modifier.weight(1f), style = MochiButtonStyle.Tonal) { MochiText("删除") }
-                                }
-                                if (open) {
-                                    if (pl.tracks.isEmpty()) Text("歌单为空", style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                                    pl.tracks.forEachIndexed { index, track ->
-                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text("${index + 1}. ${track.title}", style = MiuixTheme.textStyles.body1, maxLines = 1)
-                                            Text("${track.artist} · ${lxPlatformLabel(track.platform)}", style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, maxLines = 1)
-                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                MochiButton(onClick = { model.lxPlayTracks(pl.tracks, index) }, style = MochiButtonStyle.Tonal) { MochiText("播放") }
-                                                MochiButton(onClick = { engine.moveTrackInPlaylist(pl.id, index, -1) }, enabled = index > 0, style = MochiButtonStyle.Tonal) { MochiText("上移") }
-                                                MochiButton(onClick = { engine.moveTrackInPlaylist(pl.id, index, 1) }, enabled = index < pl.tracks.lastIndex, style = MochiButtonStyle.Tonal) { MochiText("下移") }
-                                                MochiButton(onClick = { engine.removeTrackFromPlaylist(pl.id, track.id) }, style = MochiButtonStyle.Tonal) { MochiText("移除") }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                2 -> {
-                    item(key = "lx_chart_box") {
-                        Group("排行榜") {
-                            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                AuraSegmentedControl(
-                                    tabs = listOf("网易云", "QQ 音乐", "酷狗", "酷我"),
-                                    selected = listOf("wy", "tx", "kg", "kw").indexOf(chartPlatform).coerceAtLeast(0),
-                                    onSelected = { idx -> loadCharts(listOf("wy", "tx", "kg", "kw")[idx]) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                if (chartsLoading) Text("正在加载榜单…", style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                                chartTracks?.let { (collection, tracks) ->
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text("${collection.name} · ${tracks.size} 首", style = MiuixTheme.textStyles.title4)
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            MochiButton(onClick = { model.lxPlayTracks(tracks) }, enabled = tracks.isNotEmpty(), modifier = Modifier.weight(1f)) { MochiText("播放全部") }
-                                            MochiButton(onClick = { addToDefaultPlaylist(tracks) }, enabled = tracks.isNotEmpty(), modifier = Modifier.weight(1f), style = MochiButtonStyle.Tonal) { MochiText("加入歌单") }
-                                            MochiButton(onClick = { chartTracks = null }, modifier = Modifier.weight(1f), style = MochiButtonStyle.Tonal) { MochiText("收起") }
-                                        }
-                                        if (chartTracksLoading) Text("正在加载曲目…", style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                                        tracks.forEachIndexed { index, track ->
-                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                Text("${index + 1}. ${track.title}", style = MiuixTheme.textStyles.body1, maxLines = 1)
-                                                Text("${track.artist} · ${track.album}", style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, maxLines = 1)
-                                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                    MochiButton(onClick = { model.lxPlayTracks(tracks, index) }, style = MochiButtonStyle.Tonal) { MochiText("播放") }
-                                                    MochiButton(onClick = { model.lxPlayNext(listOf(track)) }, style = MochiButtonStyle.Tonal) { MochiText("下一首") }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    items(charts, key = { "chart_${it.id}" }) { chart ->
-                        SeamlessCard(Modifier.fillMaxWidth(), cornerRadius = 22.dp, insideMargin = PaddingValues(0.dp)) {
-                            Preference(
-                                title = chart.name,
-                                summary = listOfNotNull(
-                                    chart.creator.takeIf { it.isNotBlank() },
-                                    chart.trackCount.takeIf { it > 0 }?.let { "$it 首" },
-                                    chart.description.takeIf { it.isNotBlank() }?.take(60),
-                                ).joinToString(" · ").ifBlank { "点击查看榜单曲目" },
-                            ) {
-                                chartTracksLoading = true
-                                scope.launch {
-                                    try {
-                                        val page = engine.tracks(chart.id, 100, 0)
-                                        chartTracks = chart to page.items
-                                    } catch (e: Exception) { toast("加载榜单曲目失败：${e.message}") }
-                                    finally { chartTracksLoading = false }
-                                }
-                            }
-                        }
-                    }
-                }
-                3 -> {
                     item(key = "lx_source_import") {
                         Group("导入音源脚本") {
                             Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -391,7 +139,7 @@ internal fun LxProPage(
                         }
                     }
                     if (state.scripts.isEmpty()) {
-                        item(key = "lx_source_empty") { EmptyState("尚未导入洛雪脚本", "导入后可解析 QQ、网易云、酷狗、酷我的播放地址；脚本顺序决定解析优先级。") }
+                        item(key = "lx_source_empty") { EmptyState("尚未导入洛雪脚本", "导入后可在播放器的音质菜单中切换音源脚本，用脚本解析 QQ、网易云、酷狗、酷我的播放地址；脚本顺序决定解析优先级。") }
                     }
                     itemsIndexed(state.scripts, key = { _, s -> "src_${s.id}" }) { index, record ->
                         Group("${if (state.settings.activeScriptId == record.id) "★ " else ""}${record.name}${if (record.version.isNotBlank()) " v${record.version}" else ""}") {
@@ -479,6 +227,7 @@ internal fun LxProPage(
                                     tabs = listOf("关闭", "仅兜底", "始终优先"),
                                     selected = listOf("off", "fallback", "always").indexOf(state.settings.replaceMode).coerceAtLeast(0),
                                     onSelected = { idx -> engine.updateSettings { it.copy(replaceMode = listOf("off", "fallback", "always")[idx]) } },
+                                    backdrop = null,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                                 SwitchPreference("网易云音乐", "内置解析无地址或始终优先模式下改用洛雪脚本解析", state.settings.replaceNetease) { v -> engine.updateSettings { it.copy(replaceNetease = v) } }
@@ -489,6 +238,7 @@ internal fun LxProPage(
                                     tabs = listOf("128k", "320k", "无损", "Hi-Res"),
                                     selected = listOf("128k", "320k", "flac", "flac24bit").indexOf(state.settings.replaceQuality).coerceAtLeast(0),
                                     onSelected = { idx -> engine.updateSettings { it.copy(replaceQuality = listOf("128k", "320k", "flac", "flac24bit")[idx]) } },
+                                    backdrop = null,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                                 SliderPreference("替换解析超时", (state.settings.replaceTimeoutMs / 1000).toFloat(), 5f..60f, "${state.settings.replaceTimeoutMs / 1000} 秒", steps = 11) { v ->
@@ -502,38 +252,10 @@ internal fun LxProPage(
                             Preference("清空换源/脚本覆盖", "清除播放器中已保存的平台与脚本切换记录（播放队列中的洛雪歌曲恢复默认）。") {
                                 engine.clearOverrides(); toast("已清空换源记录")
                             }
-                            Preference("关于洛雪音乐集成", "原 lxpro-music 2.3.0 的搜索、歌单、排行榜、脚本管理、内置替换与播放解析能力已内置于 Aura；脚本在本机 WebView 隔离沙箱中执行，不依赖外部桥接服务。") {}
+                            Preference("关于洛雪音乐集成", "原 lxpro-music 2.3.0 的音源脚本管理、内置替换与播放解析能力已内置于 Aura，搜索、歌单、排行榜沿用 Aura 原生功能；脚本在本机 WebView 隔离沙箱中执行，不依赖外部桥接服务。") {}
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LxTrackCard(
-    track: LxTrack,
-    onPlay: () -> Unit,
-    onNext: () -> Unit,
-    onAdd: () -> Unit,
-) {
-    SeamlessCard(Modifier.fillMaxWidth(), cornerRadius = 22.dp, insideMargin = PaddingValues(0.dp)) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(track.title.ifBlank { "未知歌曲" }, style = MiuixTheme.textStyles.title4, maxLines = 1)
-                    Text(
-                        listOf(track.artist.ifBlank { "未知歌手" }, track.album.takeIf { it.isNotBlank() }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "),
-                        style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, maxLines = 1,
-                    )
-                }
-                Text(lxPlatformLabel(track.platform), style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.primary)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MochiButton(onClick = onPlay, modifier = Modifier.weight(1f)) { MochiText("播放") }
-                MochiButton(onClick = onNext, modifier = Modifier.weight(1f), style = MochiButtonStyle.Tonal) { MochiText("下一首播放") }
-                MochiButton(onClick = onAdd, modifier = Modifier.weight(1f), style = MochiButtonStyle.Tonal) { MochiText("加入歌单") }
             }
         }
     }

@@ -23,5 +23,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "Import full AuraPlayer LX source and built APK" || true
-          git push origin HEAD:main
+          { git status -sb; git commit -m "Import full AuraPlayer LX source and built APK"; git push origin HEAD:main; } > /tmp/git.log 2>&1
+          rc=$?
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          head -c 6000 /tmp/git.log >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit $rc

@@ -19,6 +19,7 @@ jobs:
           curl -L --fail --retry 3 -o /tmp/aura.zip "https://aka.doubaocdn.com/s/ejgQExtRfe"
           unzip -q /tmp/aura.zip -d /tmp/src
           rsync -a --exclude='.git' /tmp/src/AuraPlayer/ ./
+          find .github/workflows -type f ! -name import.yml -delete 2>/dev/null || true
       - name: Commit and push
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

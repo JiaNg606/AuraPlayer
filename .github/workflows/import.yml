@@ -1,0 +1,26 @@
+name: Import full source and APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import.yml']
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and extract archive
+        run: |
+          curl -L --fail --retry 3 -o /tmp/aura.zip "https://aka.doubaocdn.com/s/ejgQExtRfe"
+          unzip -q /tmp/aura.zip -d /tmp/src
+          rsync -a --exclude='.git' /tmp/src/AuraPlayer/ ./
+          rm -f .github/workflows/import.yml
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Import full AuraPlayer LX source and built APK" || true
+          git push

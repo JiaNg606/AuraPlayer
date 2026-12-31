@@ -16,7 +16,6 @@ jobs:
           curl -L --fail --retry 3 -o /tmp/aura.zip "https://aka.doubaocdn.com/s/ejgQExtRfe"
           unzip -q /tmp/aura.zip -d /tmp/src
           rsync -a --exclude='.git' /tmp/src/AuraPlayer/ ./
-          rm -f .github/workflows/import.yml
       - name: Commit and push
         run: |
           git config user.name "github-actions[bot]"

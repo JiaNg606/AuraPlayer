@@ -29,15 +29,6 @@ jobs:
           { git status -sb; git commit -m "Import full AuraPlayer LX source and built APK"; git push origin HEAD:main; } > /tmp/git.log 2>&1
           rc=$?
           if [ $rc -ne 0 ]; then
-            python3 - <<'PY'
-import json, os, urllib.request
-body = open('/tmp/git.log', errors='replace').read()[:60000]
-payload = json.dumps({'title': 'Import workflow error log', 'body': '```\n' + body + '\n```'}).encode()
-req = urllib.request.Request('https://api.github.com/repos/' + os.environ['GITHUB_REPOSITORY'] + '/issues', data=payload, headers={'Authorization': 'token ' + os.environ['GH_TOKEN'], 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json'})
-try:
-    urllib.request.urlopen(req)
-except Exception as e:
-    print(e)
-PY
+            python3 .github/report.py /tmp/git.log
             exit $rc
           fi

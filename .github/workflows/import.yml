@@ -16,7 +16,7 @@ jobs:
           ref: main
       - name: Download and extract archive
         run: |
-          curl -L --fail --retry 3 -o /tmp/aura.zip "https://aka.doubaocdn.com/s/ovg2WQswCO"
+          curl -L --fail --retry 3 -o /tmp/aura.zip "https://aka.doubaocdn.com/s/9vxl87fNbf"
           unzip -q /tmp/aura.zip -d /tmp/src
           rsync -a --exclude='.git' /tmp/src/AuraPlayer/ ./
           find .github/workflows -type f ! -name import.yml -delete 2>/dev/null || true
@@ -27,7 +27,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          { git status -sb; git commit -m "Fix LX page crash, settings icon crash and 16KB alignment; update APK 1.0.4"; git push origin HEAD:main; } > /tmp/git.log 2>&1
+          { git status -sb; git commit -m "Polish LX music page UI to match Aura style; update APK 1.0.5"; git push origin HEAD:main; } > /tmp/git.log 2>&1
           rc=$?
           if [ $rc -ne 0 ]; then
             python3 .github/report.py /tmp/git.log

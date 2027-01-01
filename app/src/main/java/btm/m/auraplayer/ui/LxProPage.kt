@@ -5,7 +5,10 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -25,8 +29,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import btm.m.auraplayer.AuraApplication
 import btm.m.auraplayer.AuraViewModel
 import btm.m.auraplayer.lxpro.lxPlatformLabel
@@ -34,10 +43,10 @@ import btm.m.auraplayer.lxpro.lxQualityLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import ui.feice.mochi.basic.MochiButton
-import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.Text as MochiText
 
 private val LX_TABS = listOf("音源", "设置")
@@ -105,7 +114,7 @@ internal fun LxProPage(
                     "洛雪音源 ${if (state.settings.enabled) "已启用" else "已停用"} · 已加载脚本 $enabledScripts/${state.scripts.size} · 音源列表顺序即优先级",
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(horizontal = 6.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp),
                 )
             }
 
@@ -113,14 +122,39 @@ internal fun LxProPage(
                 0 -> {
                     item(key = "lx_source_import") {
                         Group("导入音源脚本") {
-                            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    MochiButton(onClick = { scriptPicker.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f)) { MochiText("从文件导入 (.js/.json)") }
-                                    MochiButton(onClick = { toast("可选择 allinone/latest.js 或 LX Music 的 user_api.json") }, modifier = Modifier.weight(1f), style = MochiButtonStyle.Tonal) { MochiText("格式说明") }
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    MochiButton(
+                                        onClick = { scriptPicker.launch(arrayOf("*/*")) },
+                                        modifier = Modifier.weight(1f),
+                                        cornerRadius = 999.dp,
+                                        minHeight = 42.dp,
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                    ) { MochiText("从文件导入 (.js/.json)") }
+                                    LxActionPill(
+                                        text = "格式说明",
+                                        onClick = { toast("可选择 allinone/latest.js 或 LX Music 的 user_api.json") },
+                                        compact = true,
+                                    )
                                 }
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    AuraTextField(value = importUrl, onValueChange = { importUrl = it }, label = "脚本订阅链接（https://…/latest.js）", singleLine = true, modifier = Modifier.weight(1f))
-                                    MochiButton(onClick = {
+                                AuraTextField(
+                                    value = importUrl,
+                                    onValueChange = { importUrl = it },
+                                    label = "脚本订阅链接（https://…/latest.js）",
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                MochiButton(
+                                    onClick = {
                                         val u = importUrl.trim()
                                         if (u.isBlank()) { toast("请输入链接"); return@MochiButton }
                                         importing = true
@@ -129,42 +163,160 @@ internal fun LxProPage(
                                                 val records = engine.importFromUrl(u)
                                                 importUrl = ""
                                                 toast("已导入 ${records.size} 个脚本：${records.joinToString("、") { it.name }}")
-                                            } catch (e: Exception) { toast("导入失败：${e.message}") }
-                                            finally { importing = false }
+                                            } catch (e: Exception) {
+                                                toast("导入失败：${e.message}")
+                                            } finally {
+                                                importing = false
+                                            }
                                         }
-                                    }, enabled = !importing, modifier = Modifier.weight(1f)) { MochiText(if (importing) "导入中…" else "导入链接") }
-                                }
-                                Text("支持 LX Music 脚本、gz_ 压缩脚本、user_api.json；脚本只在你本机运行，导入前请确认来源可信。", style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                    },
+                                    enabled = !importing,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    cornerRadius = 999.dp,
+                                    minHeight = 42.dp,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                ) { MochiText(if (importing) "导入中…" else "导入链接") }
+                                Text(
+                                    "支持 LX Music 脚本、gz_ 压缩脚本、user_api.json；脚本只在你本机运行，导入前请确认来源可信。",
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
                             }
                         }
                     }
                     if (state.scripts.isEmpty()) {
-                        item(key = "lx_source_empty") { EmptyState("尚未导入洛雪脚本", "导入后可在播放器的音质菜单中切换音源脚本，用脚本解析 QQ、网易云、酷狗、酷我的播放地址；脚本顺序决定解析优先级。") }
+                        item(key = "lx_source_empty") {
+                            EmptyState(
+                                "尚未导入洛雪脚本",
+                                "导入后可在播放器的音质菜单中切换音源脚本，用脚本解析 QQ、网易云、酷狗、酷我的播放地址；脚本顺序决定解析优先级。",
+                            )
+                        }
                     }
                     itemsIndexed(state.scripts, key = { _, s -> "src_${s.id}" }) { index, record ->
-                        Group("${if (state.settings.activeScriptId == record.id) "★ " else ""}${record.name}${if (record.version.isNotBlank()) " v${record.version}" else ""}") {
-                            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (record.description.isNotBlank()) Text(record.description, style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                        val isDefault = state.settings.activeScriptId == record.id
+                        val scheme = MiuixTheme.colorScheme
+                        SeamlessCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = 26.dp,
+                            insideMargin = PaddingValues(0.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        record.name.ifBlank { "未命名音源" },
+                                        style = MiuixTheme.textStyles.title4,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    if (record.version.isNotBlank()) LxBadge("v${record.version}")
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    if (isDefault) LxBadge("默认音源", accent = true)
+                                    LxBadge(if (record.enabled) "已启用" else "已停用", accent = record.enabled)
+                                }
+                                if (record.description.isNotBlank()) {
+                                    Text(
+                                        record.description,
+                                        style = MiuixTheme.textStyles.body2,
+                                        color = scheme.onSurfaceVariantSummary,
+                                    )
+                                }
                                 val supportText = record.sources.entries.joinToString("  ") { (p, s) ->
                                     "${lxPlatformLabel(p)}: ${s.qualities.joinToString("/") { lxQualityLabel(it) }}"
                                 }
-                                Text("支持：$supportText", style = MiuixTheme.textStyles.body2)
-                                Text("作者：${record.author.ifBlank { "未知" }} · 文件：${record.fileName.ifBlank { "-" }}", style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, maxLines = 1)
-                                if (record.lastError.isNotBlank()) Text("最近错误：${record.lastError}", style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.error)
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    MochiButton(onClick = { engine.setScriptEnabled(record.id, !record.enabled) }, modifier = Modifier.weight(1f), style = MochiButtonStyle.Tonal) { MochiText(if (record.enabled) "停用" else "启用") }
-                                    MochiButton(onClick = { engine.setActiveScript(record.id); toast("已将「${record.name}」设为默认音源") }, enabled = state.settings.activeScriptId != record.id, modifier = Modifier.weight(1f)) { MochiText("设为默认") }
+                                Text(
+                                    "支持音源",
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = scheme.onSurfaceVariantSummary,
+                                )
+                                Text(
+                                    supportText,
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = scheme.onSurface,
+                                )
+                                Text(
+                                    "作者：${record.author.ifBlank { "未知" }} · 文件：${record.fileName.ifBlank { "-" }}",
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = scheme.onSurfaceVariantSummary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (record.lastError.isNotBlank()) {
+                                    Text(
+                                        "最近错误：${record.lastError}",
+                                        style = MiuixTheme.textStyles.body2,
+                                        color = scheme.error,
+                                    )
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    MochiButton(onClick = { engine.moveScript(record.id, true) }, enabled = index > 0, modifier = Modifier.weight(1f), style = MochiButtonStyle.Tonal) { MochiText("上移") }
-                                    MochiButton(onClick = { engine.moveScript(record.id, false) }, enabled = index < state.scripts.lastIndex, modifier = Modifier.weight(1f), style = MochiButtonStyle.Tonal) { MochiText("下移") }
-                                    MochiButton(onClick = {
-                                        scope.launch {
-                                            val msg = engine.checkScriptUpdate(record.id)
-                                            toast(msg)
-                                        }
-                                    }, enabled = record.updateUrl.isNotBlank(), modifier = Modifier.weight(1f), style = MochiButtonStyle.Tonal) { MochiText("检查更新") }
-                                    MochiButton(onClick = { engine.removeScript(record.id); toast("已删除脚本「${record.name}」") }, modifier = Modifier.weight(1f), style = MochiButtonStyle.Tonal) { MochiText("删除") }
+                                HorizontalDivider(color = scheme.dividerLine.copy(alpha = 0.55f))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    LxActionPill(
+                                        text = if (record.enabled) "停用" else "启用",
+                                        onClick = { engine.setScriptEnabled(record.id, !record.enabled) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    LxActionPill(
+                                        text = "设为默认",
+                                        onClick = { engine.setActiveScript(record.id); toast("已将「${record.name}」设为默认音源") },
+                                        enabled = !isDefault,
+                                        primary = true,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    LxActionPill(
+                                        text = "上移",
+                                        onClick = { engine.moveScript(record.id, true) },
+                                        enabled = index > 0,
+                                        compact = true,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    LxActionPill(
+                                        text = "下移",
+                                        onClick = { engine.moveScript(record.id, false) },
+                                        enabled = index < state.scripts.lastIndex,
+                                        compact = true,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    LxActionPill(
+                                        text = "检查更新",
+                                        onClick = {
+                                            scope.launch {
+                                                val msg = engine.checkScriptUpdate(record.id)
+                                                toast(msg)
+                                            }
+                                        },
+                                        enabled = record.updateUrl.isNotBlank(),
+                                        compact = true,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    LxActionPill(
+                                        text = "删除",
+                                        onClick = { engine.removeScript(record.id); toast("已删除脚本「${record.name}」") },
+                                        compact = true,
+                                        danger = true,
+                                        modifier = Modifier.weight(1f),
+                                    )
                                 }
                             }
                         }
@@ -201,20 +353,53 @@ internal fun LxProPage(
                     }
                     item(key = "lx_set_priority") {
                         Group("平台优先级（跨平台换源顺序）") {
-                            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
                                 state.settings.platformPriority.forEachIndexed { idx, p ->
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text("${idx + 1}. ${lxPlatformLabel(p)}", modifier = Modifier.weight(1f), style = MiuixTheme.textStyles.body1)
-                                        MochiButton(onClick = {
-                                            if (idx > 0) engine.updateSettings { s ->
-                                                val m = s.platformPriority.toMutableList(); val tmp = m[idx]; m[idx] = m[idx - 1]; m[idx - 1] = tmp; s.copy(platformPriority = m)
-                                            }
-                                        }, enabled = idx > 0, style = MochiButtonStyle.Tonal) { MochiText("上移") }
-                                        MochiButton(onClick = {
-                                            if (idx < state.settings.platformPriority.lastIndex) engine.updateSettings { s ->
-                                                val m = s.platformPriority.toMutableList(); val tmp = m[idx]; m[idx] = m[idx + 1]; m[idx + 1] = tmp; s.copy(platformPriority = m)
-                                            }
-                                        }, enabled = idx < state.settings.platformPriority.lastIndex, style = MochiButtonStyle.Tonal) { MochiText("下移") }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Text(
+                                            "${idx + 1}. ${lxPlatformLabel(p)}",
+                                            modifier = Modifier.weight(1f),
+                                            style = MiuixTheme.textStyles.body1,
+                                        )
+                                        LxActionPill(
+                                            text = "上移",
+                                            onClick = {
+                                                if (idx > 0) engine.updateSettings { s ->
+                                                    val m = s.platformPriority.toMutableList()
+                                                    val tmp = m[idx]
+                                                    m[idx] = m[idx - 1]
+                                                    m[idx - 1] = tmp
+                                                    s.copy(platformPriority = m)
+                                                }
+                                            },
+                                            enabled = idx > 0,
+                                            compact = true,
+                                        )
+                                        LxActionPill(
+                                            text = "下移",
+                                            onClick = {
+                                                if (idx < state.settings.platformPriority.lastIndex) engine.updateSettings { s ->
+                                                    val m = s.platformPriority.toMutableList()
+                                                    val tmp = m[idx]
+                                                    m[idx] = m[idx + 1]
+                                                    m[idx + 1] = tmp
+                                                    s.copy(platformPriority = m)
+                                                }
+                                            },
+                                            enabled = idx < state.settings.platformPriority.lastIndex,
+                                            compact = true,
+                                        )
                                     }
                                 }
                             }
@@ -222,7 +407,12 @@ internal fun LxProPage(
                     }
                     item(key = "lx_set_replace") {
                         Group("内置音源替换") {
-                            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
                                 AuraSegmentedControl(
                                     tabs = listOf("关闭", "仅兜底", "始终优先"),
                                     selected = listOf("off", "fallback", "always").indexOf(state.settings.replaceMode).coerceAtLeast(0),
@@ -258,5 +448,70 @@ internal fun LxProPage(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LxActionPill(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    primary: Boolean = false,
+    danger: Boolean = false,
+    compact: Boolean = false,
+) {
+    val scheme = MiuixTheme.colorScheme
+    val bg = when {
+        !enabled -> scheme.surfaceContainerHighest.copy(alpha = 0.55f)
+        danger -> scheme.errorContainer
+        primary -> scheme.primary
+        else -> scheme.surfaceContainerHighest
+    }
+    val fg = when {
+        !enabled -> scheme.onSurfaceVariantSummary.copy(alpha = 0.7f)
+        danger -> scheme.onErrorContainer
+        primary -> scheme.onPrimary
+        else -> scheme.onSurface
+    }
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(bg)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(
+                horizontal = if (compact) 12.dp else 10.dp,
+                vertical = if (compact) 7.dp else 9.dp,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = fg,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun LxBadge(text: String, accent: Boolean = false) {
+    val scheme = MiuixTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(if (accent) scheme.primary.copy(alpha = 0.16f) else scheme.surfaceContainerHighest)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    ) {
+        Text(
+            text = text,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            color = if (accent) scheme.primary else scheme.onSurfaceVariantSummary,
+            maxLines = 1,
+        )
     }
 }

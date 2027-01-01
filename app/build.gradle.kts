@@ -44,8 +44,8 @@ android {
         applicationId = "btm.LX.auraplayer"
         minSdk = 33
         targetSdk = 37
-        versionCode = 1000340
-        versionName = "1.0.4"
+        versionCode = 1000341
+        versionName = "1.0.5"
         buildConfigField("String", "BUILD_DATE", "\"$buildDate\"")
         ndk {
             abiFilters += listOf("arm64-v8a")
